@@ -1,6 +1,6 @@
 # global-currency-converter — Week 5 AI Skill
 
-**Video walkthrough:** [Add link here]
+**Video walkthrough:** https://youtu.be/l58vLtyfqqg
 
 ---
 
