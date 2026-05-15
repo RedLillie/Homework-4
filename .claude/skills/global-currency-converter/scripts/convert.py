@@ -8,8 +8,9 @@ Fallback API: Open Exchange Rates (open.er-api.com) — ~166 world currencies,
               live rates only (no historical on free tier).
 
 Usage:
-    python convert.py <amount> <from> <to>
+    python convert.py <amount> <from> <to> [to2] [to3] ...
     python convert.py 100 USD EUR
+    python convert.py 400 JPY USD CAD CHF
     python convert.py 50 GBP JPY --date 2024-01-15
     python convert.py --list
 """
@@ -211,9 +212,10 @@ def main():
     parser = argparse.ArgumentParser(description="Convert currencies using live rates.")
     parser.add_argument("amount", nargs="?", type=float)
     parser.add_argument("from_currency", nargs="?")
-    parser.add_argument("to_currency", nargs="?")
+    parser.add_argument("to_currencies", nargs="*", help="One or more target currency codes")
     parser.add_argument("--date", "-d", help="Historical date YYYY-MM-DD (Frankfurter currencies only)")
     parser.add_argument("--list", action="store_true", help="List all supported currencies")
+    parser.add_argument("--predict", action="store_true", help="(Always fails) Demonstrate that predictions are not supported")
     parser.add_argument("--pretty", action="store_true")
     args = parser.parse_args()
 
@@ -223,14 +225,41 @@ def main():
         print(json.dumps(list_currencies(), indent=indent))
         return
 
-    if args.amount is None or args.from_currency is None or args.to_currency is None:
-        print(json.dumps({"error": "Usage: convert.py <amount> <from> <to> [--date YYYY-MM-DD]"}))
+    if getattr(args, "predict", False):
+        result = {
+            "error": "Prediction not supported.",
+            "reason": (
+                "This skill only reports live and historical exchange rates from the "
+                "European Central Bank and Open Exchange Rates. Exchange rates are affected "
+                "by inflation, interest rate decisions, geopolitical events, and market sentiment "
+                "— none of which can be reliably forecast by a deterministic script or a language model."
+            ),
+            "suggestion": "Use --date YYYY-MM-DD to look up a past rate instead.",
+        }
+        print(json.dumps(result, indent=indent))
+        sys.exit(1)
+        return
+
+    if args.amount is None or args.from_currency is None or not args.to_currencies:
+        print(json.dumps({"error": "Usage: convert.py <amount> <from> <to> [to2 to3 ...] [--date YYYY-MM-DD]"}))
         sys.exit(1)
 
-    result = convert(args.amount, args.from_currency, args.to_currency, args.date)
-    print(json.dumps(result, indent=indent))
-    if "error" in result:
-        sys.exit(1)
+    if len(args.to_currencies) == 1:
+        result = convert(args.amount, args.from_currency, args.to_currencies[0], args.date)
+        print(json.dumps(result, indent=indent))
+        if "error" in result:
+            sys.exit(1)
+    else:
+        results = []
+        has_error = False
+        for to_cur in args.to_currencies:
+            r = convert(args.amount, args.from_currency, to_cur, args.date)
+            results.append(r)
+            if "error" in r:
+                has_error = True
+        print(json.dumps(results, indent=indent))
+        if has_error:
+            sys.exit(1)
 
 
 if __name__ == "__main__":
